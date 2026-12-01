@@ -155,18 +155,18 @@ def _latest_context(request: Request, page: int, db: Session) -> dict:
 def index(request: Request, page: int = 1, db: Session = Depends(get_db)):
     context = _latest_context(request, page, db)
     context["active_tab"] = "latest"
-    return templates.TemplateResponse("index.html", context)
+    return templates.TemplateResponse(request, "index.html", context)
 
 
 @router.get("/latest/refresh")
 def latest_refresh(request: Request, page: int = 1, db: Session = Depends(get_db)):
-    return templates.TemplateResponse("_latest_content.html", _latest_context(request, page, db))
+    return templates.TemplateResponse(request, "_latest_content.html", _latest_context(request, page, db))
 
 
 @router.post("/check-now")
 def check_now(request: Request, page: int = 1, db: Session = Depends(get_db)):
     worker.run_discovery_once()
-    return templates.TemplateResponse("_latest_content.html", _latest_context(request, page, db))
+    return templates.TemplateResponse(request, "_latest_content.html", _latest_context(request, page, db))
 
 
 @router.post("/videos/{video_id}/queue")
@@ -181,7 +181,7 @@ def queue_video(video_id: int, request: Request, db: Session = Depends(get_db)):
         db.commit()
         db.refresh(video)
     return templates.TemplateResponse(
-        "_video_row.html", {"request": request, "video": video}
+        request, "_video_row.html", {"request": request, "video": video}
     )
 
 
@@ -246,7 +246,7 @@ def video_detail(video_id: int, request: Request, db: Session = Depends(get_db))
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
     return templates.TemplateResponse(
-        "video_detail.html", {"request": request, "video": video, "active_tab": None}
+        request, "video_detail.html", {"request": request, "video": video, "active_tab": None}
     )
 
 
@@ -274,7 +274,7 @@ def stream_video(video_id: int, request: Request, db: Session = Depends(get_db))
     except Exception as exc:  # noqa: BLE001 - surface any failure to the UI
         error = str(exc)
     return templates.TemplateResponse(
-        "_stream_player.html",
+        request, "_stream_player.html",
         {"request": request, "video": video, "source": source, "error": error},
     )
 
@@ -352,7 +352,7 @@ def categories(request: Request, q: str = "", db: Session = Depends(get_db)):
         db.query(Category).filter_by(subscribed=True).order_by(Category.name.asc()).all()
     )
     return templates.TemplateResponse(
-        "categories.html",
+        request, "categories.html",
         {
             "request": request,
             "categories": all_categories,
@@ -372,7 +372,7 @@ def toggle_subscribe(category_id: int, request: Request, db: Session = Depends(g
         db.commit()
         db.refresh(category)
     return templates.TemplateResponse(
-        "_category_toggle.html", {"request": request, "category": category}
+        request, "_category_toggle.html", {"request": request, "category": category}
     )
 
 
@@ -445,7 +445,7 @@ def category_detail(
         raise HTTPException(status_code=404, detail="Category not found")
     context = _category_context(request, category, page, db, saved=saved)
     context["active_tab"] = "categories"
-    return templates.TemplateResponse("category_detail.html", context)
+    return templates.TemplateResponse(request, "category_detail.html", context)
 
 
 @router.post("/categories/{category_id}/check-now")
@@ -456,7 +456,7 @@ def category_check_now(category_id: int, request: Request, page: int = 1, db: Se
     worker.check_category_now(category_id)
     db.refresh(category)
     return templates.TemplateResponse(
-        "_category_content.html", _category_context(request, category, page, db)
+        request, "_category_content.html", _category_context(request, category, page, db)
     )
 
 
@@ -513,7 +513,7 @@ def queue_all(category_id: int, request: Request, page: int = 1, db: Session = D
     db.commit()
 
     return templates.TemplateResponse(
-        "_category_videos.html",
+        request, "_category_videos.html",
         {
             "request": request,
             "category": category,
@@ -557,7 +557,7 @@ def queue_selected(
         videos, has_next, fetch_error = [], False, str(exc)
 
     return templates.TemplateResponse(
-        "_category_videos.html",
+        request, "_category_videos.html",
         {
             "request": request,
             "category": category,
@@ -579,7 +579,7 @@ def downloads(request: Request, db: Session = Depends(get_db)):
         .all()
     )
     return templates.TemplateResponse(
-        "downloads.html",
+        request, "downloads.html",
         {"request": request, "videos": videos, "active_tab": "downloads"},
     )
 
@@ -594,7 +594,7 @@ def downloads_table(request: Request, db: Session = Depends(get_db)):
         .all()
     )
     return templates.TemplateResponse(
-        "_downloads_table.html", {"request": request, "videos": videos}
+        request, "_downloads_table.html", {"request": request, "videos": videos}
     )
 
 
@@ -620,7 +620,7 @@ def clear_failed(request: Request, db: Session = Depends(get_db)):
         .all()
     )
     return templates.TemplateResponse(
-        "_downloads_table.html", {"request": request, "videos": videos}
+        request, "_downloads_table.html", {"request": request, "videos": videos}
     )
 
 
@@ -639,7 +639,7 @@ def queue_download(video_id: int, request: Request, db: Session = Depends(get_db
         db.commit()
         db.refresh(video)
     return templates.TemplateResponse(
-        "_downloads_row.html", {"request": request, "video": video}
+        request, "_downloads_row.html", {"request": request, "video": video}
     )
 
 
@@ -654,7 +654,7 @@ def cancel_download(video_id: int, request: Request, db: Session = Depends(get_d
         db.commit()
         db.refresh(video)
     return templates.TemplateResponse(
-        "_downloads_row.html", {"request": request, "video": video}
+        request, "_downloads_row.html", {"request": request, "video": video}
     )
 
 
@@ -691,7 +691,7 @@ def archive(request: Request, page: int = 1, db: Session = Depends(get_db)):
     videos = query.offset((page - 1) * ARCHIVE_PAGE_SIZE).limit(ARCHIVE_PAGE_SIZE).all()
     has_next = page * ARCHIVE_PAGE_SIZE < total
     return templates.TemplateResponse(
-        "archive.html",
+        request, "archive.html",
         {
             "request": request,
             "videos": videos,
@@ -717,14 +717,14 @@ def _read_log_tail() -> str:
 @router.get("/logs")
 def logs(request: Request):
     return templates.TemplateResponse(
-        "logs.html", {"request": request, "log_text": _read_log_tail(), "active_tab": "settings"}
+        request, "logs.html", {"request": request, "log_text": _read_log_tail(), "active_tab": "settings"}
     )
 
 
 @router.get("/logs/tail")
 def logs_tail(request: Request):
     return templates.TemplateResponse(
-        "_logs_content.html", {"request": request, "log_text": _read_log_tail()}
+        request, "_logs_content.html", {"request": request, "log_text": _read_log_tail()}
     )
 
 
@@ -759,7 +759,7 @@ def settings_page(
     request: Request, saved: bool = False, test_ok: bool = False, test_error: str | None = None
 ):
     return templates.TemplateResponse(
-        "settings.html", _settings_context(request, saved=saved, test_ok=test_ok, test_error=test_error)
+        request, "settings.html", _settings_context(request, saved=saved, test_ok=test_ok, test_error=test_error)
     )
 
 
@@ -809,7 +809,7 @@ def settings_save(
             pushover_api_token=pushover_api_token,
             public_url=public_url,
         )
-        return templates.TemplateResponse("settings.html", context)
+        return templates.TemplateResponse(request, "settings.html", context)
 
     settings.set_value("source_base_url", source_base_url)
     settings.set_value("poll_interval_seconds", str(poll_interval_minutes * 60))

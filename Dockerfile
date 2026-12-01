@@ -1,6 +1,9 @@
 FROM python:3.12-slim
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# upgrade first so OS libraries (libexpat, libbrotli, librsvg...) pick up
+# Debian security fixes newer than the base image.
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
     ffmpeg \
     passwd \
     util-linux \
